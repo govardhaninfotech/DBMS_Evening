@@ -1,0 +1,101 @@
+HOSPITAL MANAGEMENT SYSTEM MySQL
+
+TABLES, COLUMNS AND CONSTRAINTS
+
+1.  patients
+
+-   patient_id INT PRIMARY KEY AUTO_INCREMENT
+-   patient_name VARCHAR(100) NOT NULL
+-   email VARCHAR(150) UNIQUE
+-   phone VARCHAR(15) NOT NULL
+-   date_of_birth DATE
+-   gender ENUM(‘Male’,‘Female’,‘Other’)
+-   address TEXT
+-   medical_history JSON
+
+2.  departments
+
+-   department_id INT PRIMARY KEY AUTO_INCREMENT
+-   department_name VARCHAR(100) NOT NULL UNIQUE
+-   description TEXT
+
+3.  doctors
+
+-   doctor_id INT PRIMARY KEY AUTO_INCREMENT
+-   doctor_name VARCHAR(100) NOT NULL
+-   department_id INT NOT NULL
+-   email VARCHAR(150) UNIQUE
+-   phone VARCHAR(15) UNIQUE
+-   consultation_fee DECIMAL(10,2) CHECK (consultation_fee >= 0)
+-   FOREIGN KEY (department_id) REFERENCES departments(department_id)
+
+4.  appointments
+
+-   appointment_id INT PRIMARY KEY AUTO_INCREMENT
+-   patient_id INT NOT NULL
+-   doctor_id INT NOT NULL
+-   appointment_date DATETIME NOT NULL
+-   appointment_status ENUM(‘Scheduled’,‘Completed’,‘Cancelled’) DEFAULT
+    ‘Scheduled’
+-   reason TEXT
+-   FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
+-   FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id)
+
+5.  prescriptions
+
+-   prescription_id INT PRIMARY KEY AUTO_INCREMENT
+-   appointment_id INT NOT NULL
+-   prescription_date DATE NOT NULL
+-   diagnosis TEXT
+-   medicines JSON
+-   FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id)
+
+6.  bills
+
+-   bill_id INT PRIMARY KEY AUTO_INCREMENT
+-   appointment_id INT NOT NULL
+-   bill_date DATE NOT NULL
+-   total_amount DECIMAL(10,2) NOT NULL CHECK (total_amount >= 0)
+-   paid_amount DECIMAL(10,2) DEFAULT 0
+-   payment_status ENUM(‘Paid’,‘Pending’,‘Partial’) DEFAULT ‘Pending’
+-   FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id)
+
+30 SQL QUESTIONS
+
+1.  Create the hospital_management_db database.
+2.  Create all six tables with appropriate constraints.
+3.  Insert 10 patient records.
+4.  Insert 5 department records.
+5.  Insert 10 doctor records.
+6.  Insert 20 appointment records.
+7.  Insert prescription records for at least 10 appointments.
+8.  Insert 15 billing records.
+9.  Display all patient records.
+10. Display patient names and phone numbers.
+11. Find patients born after a selected date.
+12. Find doctors whose consultation fee is between ₹300 and ₹1,500.
+13. Display doctors in descending order of consultation fee.
+14. Find patients whose names start with a selected letter using LIKE.
+15. Find appointments scheduled on a particular date.
+16. Count the number of doctors in each department.
+17. Find departments having more than one doctor.
+18. Display all distinct appointment statuses.
+19. Update a patient’s phone number.
+20. Increase the consultation fee of doctors in a selected department by
+    10%.
+21. Delete a cancelled appointment using its appointment_id.
+22. Store patient allergies and medical conditions in the
+    medical_history JSON column.
+23. Retrieve patient allergies using JSON_EXTRACT or JSON operators.
+24. Find patients having a particular allergy using JSON functions.
+25. Update a patient’s JSON medical history.
+26. Use INNER JOIN to display patient names with their appointment
+    details and doctor names.
+27. Use JOIN to display doctors with their department names.
+28. Use LEFT JOIN to display all patients, including patients who have
+    never booked an appointment.
+29. Use JOIN and GROUP BY to display the total appointments handled by
+    each doctor.
+30. Generate a report showing patient name, doctor name, department,
+    appointment date, diagnosis, total bill amount and pending amount
+    using multiple JOINs and aggregate functions.

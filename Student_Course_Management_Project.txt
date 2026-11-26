@@ -1,0 +1,108 @@
+STUDENT COURSE AND TRAINING MANAGEMENT SYSTEM MySQL
+
+TABLES, COLUMNS AND CONSTRAINTS
+
+1.  students
+
+-   student_id INT PRIMARY KEY AUTO_INCREMENT
+-   full_name VARCHAR(100) NOT NULL
+-   email VARCHAR(150) NOT NULL UNIQUE
+-   phone VARCHAR(15) NOT NULL UNIQUE
+-   registration_date DATE NOT NULL
+-   profile JSON
+
+2.  courses
+
+-   course_id INT PRIMARY KEY AUTO_INCREMENT
+-   course_name VARCHAR(100) NOT NULL UNIQUE
+-   duration_months INT NOT NULL CHECK (duration_months > 0)
+-   course_fee DECIMAL(10,2) NOT NULL CHECK (course_fee >= 0)
+-   description TEXT
+
+3.  trainers
+
+-   trainer_id INT PRIMARY KEY AUTO_INCREMENT
+-   trainer_name VARCHAR(100) NOT NULL
+-   email VARCHAR(150) NOT NULL UNIQUE
+-   phone VARCHAR(15) NOT NULL UNIQUE
+-   joining_date DATE
+
+4.  batches
+
+-   batch_id INT PRIMARY KEY AUTO_INCREMENT
+-   batch_name VARCHAR(100) NOT NULL
+-   course_id INT NOT NULL
+-   trainer_id INT NOT NULL
+-   start_date DATE NOT NULL
+-   end_date DATE
+-   batch_mode ENUM(‘Online’,‘Offline’,‘Hybrid’) NOT NULL
+-   FOREIGN KEY (course_id) REFERENCES courses(course_id)
+-   FOREIGN KEY (trainer_id) REFERENCES trainers(trainer_id)
+-   CHECK (end_date IS NULL OR end_date >= start_date)
+
+5.  enrollments
+
+-   enrollment_id INT PRIMARY KEY AUTO_INCREMENT
+-   student_id INT NOT NULL
+-   batch_id INT NOT NULL
+-   enrollment_date DATE NOT NULL
+-   enrollment_status ENUM(‘Active’,‘Completed’,‘Cancelled’) NOT NULL
+    DEFAULT ‘Active’
+-   FOREIGN KEY (student_id) REFERENCES students(student_id)
+-   FOREIGN KEY (batch_id) REFERENCES batches(batch_id)
+-   UNIQUE (student_id, batch_id)
+
+6.  payments
+
+-   payment_id INT PRIMARY KEY AUTO_INCREMENT
+-   enrollment_id INT NOT NULL
+-   payment_date DATE NOT NULL
+-   amount DECIMAL(10,2) NOT NULL CHECK (amount > 0)
+-   payment_method ENUM(‘Cash’,‘UPI’,‘Card’,‘Bank Transfer’) NOT NULL
+-   payment_status ENUM(‘Paid’,‘Pending’,‘Failed’) NOT NULL DEFAULT
+    ‘Paid’
+-   transaction_reference VARCHAR(100) UNIQUE
+-   FOREIGN KEY (enrollment_id) REFERENCES enrollments(enrollment_id)
+
+30 SQL QUESTIONS
+
+1.  Create a database named training_institute_db and select it.
+2.  Create all six tables with the columns and constraints listed above.
+3.  Insert at least 10 student records.
+4.  Insert at least 5 course records.
+5.  Insert at least 3 trainer records.
+6.  Insert at least 6 batch records.
+7.  Insert at least 15 enrollment records.
+8.  Insert at least 15 payment records.
+9.  Display all records from the students table.
+10. Display only student name, email and phone number.
+11. Find students registered after a date of your choice.
+12. Find courses with fees between ₹5,000 and ₹30,000.
+13. Display courses in ascending order of course fee.
+14. Find students whose names start with a particular letter using LIKE.
+15. Find students whose email contains a particular domain using LIKE.
+16. Display batches starting within a date range.
+17. Display the distinct batch modes available.
+18. Count the number of courses for each course duration.
+19. Update a student’s phone number using student_id.
+20. Increase the fee of a selected course by 10%.
+21. Delete a selected payment record using payment_id.
+22. Insert JSON profile data for students. Include skills (array),
+    preferred_mode, and emergency_contact (object with name and phone).
+23. Display each student’s preferred_mode using a MySQL JSON function or
+    JSON operator.
+24. Find students whose JSON skills array contains a skill selected by
+    you.
+25. Update a student’s JSON profile to add or change a skill or
+    preferred_mode.
+26. Use INNER JOIN to display student names with their enrollment and
+    batch details.
+27. Use INNER JOIN to display each batch with its course name and
+    trainer name.
+28. Use LEFT JOIN to display all students, including students who have
+    not enrolled in any batch.
+29. Use JOIN and GROUP BY to display the number of students in each
+    batch. Include batches with zero students.
+30. Create a report showing student name, course name, batch name,
+    trainer name, total amount paid and remaining course fee. Use JOIN,
+    GROUP BY, SUM and COALESCE where required.
