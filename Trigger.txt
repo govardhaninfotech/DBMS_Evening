@@ -1,0 +1,371 @@
+1. AFTER INSERT - Create a payment record automatically when a student enrolls.
+2. BEFORE UPDATE - Prevent a course fee from being set to a negative value.
+3. AFTER UPDATE - Save an employee's salary changes in a history table.
+4. AFTER DELETE - Save deleted employee details in an audit table.
+
+STEP 1 - CREATE AND SELECT THE DATABASE
+---------------------------------------
+-- Create a database for this practical.
+CREATE DATABASE IF NOT EXISTS trigger_practice;
+
+-- Select the database.
+USE trigger_practice;
+
+
+STEP 2 - CREATE THE REQUIRED TABLES
+-----------------------------------
+
+-- Table 1: Store student details.
+CREATE TABLE students (
+    student_id INT AUTO_INCREMENT PRIMARY KEY,
+    student_name VARCHAR(100),
+    email VARCHAR(100)
+);
+
+-- Table 2: Store available courses and their fees.
+CREATE TABLE courses (
+    course_id INT AUTO_INCREMENT PRIMARY KEY,
+    course_name VARCHAR(100),
+    fee DECIMAL(10,2),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Table 3: Store student course registrations.
+CREATE TABLE enrollments (
+    enrollment_id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT,
+    course_id INT,
+    enrollment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(student_id),
+    FOREIGN KEY (course_id) REFERENCES courses(course_id)
+);
+
+-- Table 4: Store payment details.
+CREATE TABLE payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    enrollment_id INT,
+    student_id INT,
+    amount DECIMAL(10,2),
+    payment_status VARCHAR(20) DEFAULT 'Pending',
+    payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (enrollment_id) REFERENCES enrollments(enrollment_id),
+    FOREIGN KEY (student_id) REFERENCES students(student_id)
+);
+
+-- Table 5: Store employee details.
+CREATE TABLE employees (
+    emp_id INT AUTO_INCREMENT PRIMARY KEY,
+    emp_name VARCHAR(100),
+    salary DECIMAL(10,2)
+);
+
+-- Table 6: Store employee salary change history.
+CREATE TABLE salary_history (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    emp_id INT,
+    old_salary DECIMAL(10,2),
+    new_salary DECIMAL(10,2),
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table 7: Store details of deleted employees.
+CREATE TABLE employee_delete_log (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    emp_id INT,
+    emp_name VARCHAR(100),
+    salary DECIMAL(10,2),
+    deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+STEP 3 - CREATE TRIGGER 1: AFTER INSERT
+---------------------------------------
+Scenario:
+When a student enrolls in a course, automatically create a pending payment
+record using the fee of the selected course.
+
+-- Change delimiter while creating the trigger.
+DELIMITER $$
+
+CREATE TRIGGER after_enrollment_insert
+AFTER INSERT ON enrollments
+FOR EACH ROW
+BEGIN
+    -- Variable to temporarily store the course fee.
+    DECLARE course_fee DECIMAL(10,2);
+
+    -- Find the fee of the course selected by the student.
+    SELECT fee INTO course_fee
+    FROM courses
+    WHERE course_id = NEW.course_id;
+
+    -- Automatically create a pending payment record.
+    INSERT INTO payments (
+        enrollment_id,
+        student_id,
+        amount,
+        payment_status
+    )
+    VALUES (
+        NEW.enrollment_id,
+        NEW.student_id,
+        course_fee,
+        'Pending'
+    );
+END $$
+
+-- Restore the normal delimiter.
+DELIMITER ;
+
+Explanation:
+- AFTER INSERT: runs after a row is inserted into enrollments.
+- NEW.course_id: course ID from the newly inserted enrollment.
+- NEW.student_id: student ID from the newly inserted enrollment.
+- SELECT ... INTO: stores the course fee in the variable.
+- INSERT INTO payments: creates the payment record automatically.
+
+
+STEP 4 - CREATE TRIGGER 2: BEFORE UPDATE
+----------------------------------------
+Scenario:
+Do not allow an administrator to set a course fee to a negative amount.
+
+DELIMITER $$
+
+CREATE TRIGGER before_course_update
+BEFORE UPDATE ON courses
+FOR EACH ROW
+BEGIN
+    -- Check whether the new fee is negative.
+    IF NEW.fee < 0 THEN
+        -- Stop the update and show a custom error.
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Course fee cannot be negative';
+    END IF;
+END $$
+
+DELIMITER ;
+
+Explanation:
+- BEFORE UPDATE: runs before a course record is updated.
+- OLD.fee: fee before the update.
+- NEW.fee: fee supplied for the update.
+- SIGNAL SQLSTATE '45000': raises a custom error and prevents the update.
+
+Note:
+The courses table already has ON UPDATE CURRENT_TIMESTAMP on updated_at,
+so MySQL automatically changes that timestamp when a course row is updated.
+
+
+STEP 5 - CREATE TRIGGER 3: AFTER UPDATE
+---------------------------------------
+Scenario:
+When an employee's salary changes, automatically save the old and new
+salary values in salary_history.
+
+DELIMITER $$
+
+CREATE TRIGGER after_employee_salary_update
+AFTER UPDATE ON employees
+FOR EACH ROW
+BEGIN
+    -- Insert history only if the salary has actually changed.
+    IF OLD.salary <> NEW.salary THEN
+        INSERT INTO salary_history (
+            emp_id,
+            old_salary,
+            new_salary
+        )
+        VALUES (
+            OLD.emp_id,
+            OLD.salary,
+            NEW.salary
+        );
+    END IF;
+END $$
+
+DELIMITER ;
+
+Explanation:
+- AFTER UPDATE: runs after an employee record is updated.
+- OLD.salary: employee's previous salary.
+- NEW.salary: employee's new salary.
+- The IF condition avoids adding history when the salary stays the same.
+
+
+STEP 6 - CREATE TRIGGER 4: AFTER DELETE
+---------------------------------------
+Scenario:
+When an employee is deleted, save their details in employee_delete_log.
+
+DELIMITER $$
+
+CREATE TRIGGER after_employee_delete
+AFTER DELETE ON employees
+FOR EACH ROW
+BEGIN
+    -- Save the deleted employee's details in the audit table.
+    INSERT INTO employee_delete_log (
+        emp_id,
+        emp_name,
+        salary
+    )
+    VALUES (
+        OLD.emp_id,
+        OLD.emp_name,
+        OLD.salary
+    );
+END $$
+
+DELIMITER ;
+
+Explanation:
+- AFTER DELETE: runs after an employee row is deleted.
+- OLD.emp_id, OLD.emp_name, OLD.salary: values from the deleted row.
+- The log table keeps a record of the deleted employee.
+
+
+STEP 7 - TEST TRIGGER 1: STUDENT ENROLLMENT AND PAYMENT
+-------------------------------------------------------
+-- Add a sample student.
+INSERT INTO students (student_name, email)
+VALUES ('Rahul Patel', 'rahul@gmail.com');
+
+-- Add a sample course.
+INSERT INTO courses (course_name, fee)
+VALUES ('Python Programming', 15000);
+
+-- Register student 1 in course 1.
+-- This INSERT automatically fires after_enrollment_insert.
+INSERT INTO enrollments (student_id, course_id)
+VALUES (1, 1);
+
+-- Check the enrollment.
+SELECT * FROM enrollments;
+
+-- Check the payment created automatically by the trigger.
+SELECT * FROM payments;
+
+Expected result:
+A payment row should be created with amount 15000 and status Pending.
+
+
+STEP 8 - TEST TRIGGER 2: COURSE FEE VALIDATION
+----------------------------------------------
+-- This update should fail because the fee is negative.
+UPDATE courses
+SET fee = -5000
+WHERE course_id = 1;
+
+-- This update should succeed because the fee is valid.
+UPDATE courses
+SET fee = 18000
+WHERE course_id = 1;
+
+-- Check the current course fee.
+SELECT * FROM courses;
+
+
+STEP 9 - TEST TRIGGER 3: EMPLOYEE SALARY HISTORY
+------------------------------------------------
+-- Add a sample employee.
+INSERT INTO employees (emp_name, salary)
+VALUES ('Amit Shah', 25000);
+
+-- Update the employee's salary.
+-- This automatically fires after_employee_salary_update.
+UPDATE employees
+SET salary = 30000
+WHERE emp_id = 1;
+
+-- Check the current employee details.
+SELECT * FROM employees;
+
+-- Check the salary change history.
+SELECT * FROM salary_history;
+
+Expected result:
+The history table should contain old_salary = 25000 and new_salary = 30000.
+
+
+STEP 10 - TEST TRIGGER 4: EMPLOYEE DELETE LOG
+---------------------------------------------
+-- Delete the sample employee.
+-- This automatically fires after_employee_delete.
+DELETE FROM employees
+WHERE emp_id = 1;
+
+-- Check remaining employees.
+SELECT * FROM employees;
+
+-- Check the deleted employee's saved details.
+SELECT * FROM employee_delete_log;
+
+Expected result:
+The deleted employee's ID, name, and salary should be available in
+employee_delete_log.
+
+
+STEP 11 - VIEW AND MANAGE TRIGGERS
+----------------------------------
+-- Display all triggers in the selected database.
+SHOW TRIGGERS;
+
+-- Display the SQL definition of a particular trigger.
+SHOW CREATE TRIGGER after_enrollment_insert;
+
+-- Delete a trigger if it is no longer required.
+DROP TRIGGER IF EXISTS after_enrollment_insert;
+
+
+QUICK REVISION - TRIGGER TYPES
+------------------------------
+1. BEFORE INSERT
+   Runs before a new row is inserted.
+
+2. AFTER INSERT
+   Runs after a new row is inserted.
+
+3. BEFORE UPDATE
+   Runs before an existing row is updated.
+
+4. AFTER UPDATE
+   Runs after an existing row is updated.
+
+5. BEFORE DELETE
+   Runs before an existing row is deleted.
+
+6. AFTER DELETE
+   Runs after an existing row is deleted.
+
+
+NEW AND OLD - IMPORTANT REVISION
+--------------------------------
+INSERT:
+- NEW is available.
+- OLD is not available.
+
+UPDATE:
+- NEW and OLD are both available.
+
+DELETE:
+- OLD is available.
+- NEW is not available.
+
+
+SUGGESTED CLASSROOM EXECUTION SEQUENCE
+--------------------------------------
+IMPORTANT NOTES FOR STUDENTS
+----------------------------
+- Create the tables before creating triggers that use those tables.
+- Create each trigger only once. If it already exists, drop it first or use
+  a new trigger name before creating it again.
+- Run the sample INSERT statements only once on a fresh practice database,
+  or adjust the IDs when testing again.
+- The payment trigger stores the course fee at the time of enrollment.
+  Updating a course fee later does not automatically change an existing
+  payment record.
+- These examples demonstrate trigger behavior. A production application
+  should also use appropriate foreign keys, validation, transaction handling,
+  and access controls.
